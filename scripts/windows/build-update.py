@@ -20,7 +20,7 @@ if not re.fullmatch(r'\d+\.\d+\.\d+', args.version):
     cli.error('Use a numeric major.minor.patch version')
 if datetime.strptime(args.date, '%Y%m%d').strftime('%Y%m%d') != args.date:
     cli.error('Use a YYYYMMDD release date')
-required = ['GIGAControlCenter.js','GIGA.png','GigaInstall.jsh','GIGA Monitor.exe',
+required = ['GIGAControlCenter.js','GIGA.svg','GIGA.png','GigaInstall.jsh','GIGA Monitor.exe',
             'runtime/agents/osc/control.mjs','runtime/agents/osc/autonomous.mjs',
             'runtime/pjsr/pixinsight-mcp-watcher.js','runtime/node_modules/typescript/typescript.cjs',
             'LICENSE','LICENSE-connector.txt','LICENSE-skills.txt']

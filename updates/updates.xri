@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <xri version="1.0">
   <platform os="windows" arch="x64" version="1.9.6:1.9.6">
-    <package fileName="GIGAControlCenter-0.8.1.zip" sha1="7275f8971c40fba798d7b8f2871b72be12c3c059" type="script" releaseDate="20261230">
-      <title>GIGA Control Center 0.8.1</title>
+    <package fileName="GIGAControlCenter-0.8.2.zip" sha1="713bce5a6be8c3b9772bf39c7c938023db1c242f" type="script" releaseDate="20261230">
+      <title>GIGA Control Center 0.8.2</title>
       <description>Unsigned preview. Script &gt; NAAMAH Systems &gt; GIGA Control Center. OSC HOO and SHO processing. Requires Node.js 24 and RC Astro plugins.</description>
     </package>
   </platform>

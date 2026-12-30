@@ -1,6 +1,6 @@
 #engine v8
 #feature-id GIGAControlCenter : NAAMAH Systems > GIGA Control Center
-#feature-icon GIGA.png
+#feature-icon GIGA.svg
 #feature-info GIGA · OSC dual-band processing in a dedicated PixInsight instance.
 #include <pjsr/StdButton.jsh>
 #include <pjsr/StdIcon.jsh>
@@ -252,7 +252,16 @@ class Center extends Dialog {
       inspect.enabled=names.length>0;
       const close=button("Chiudi",()=>this.cancel());
       this.sizer=new VerticalSizer;this.sizer.margin=14;this.sizer.spacing=10;
-      this.sizer.add(row(label("<b>GIGA</b>   ·   CONTROL CENTER",true),null,label("PixInsight "+CoreApplication.instance+"   /   OSC")));
+      const logo=new ToolButton(this),side=this.logicalPixelsToPhysical(40);
+      const icons=File.extractDrive( #__FILE__ )+File.extractDirectory( #__FILE__ )+"/";
+      logo.setScaledFixedSize(46,46);
+      logo.iconWidth=logo.iconHeight=side;
+      try{logo.icon=Bitmap.fromSVGFile(icons+"GIGA.svg",side,side);}
+      catch(e){logo.icon=new Bitmap(icons+"GIGA.png").scaledTo(side,side);}
+      logo.toolTip="GIGA Control Center · NAAMAH Systems";
+      logo.onClick=()=>message("GIGA Control Center  ·  NAAMAH Systems\nElaborazione OSC in un’istanza separata di PixInsight.");
+      this.gigaLogo=logo;
+      this.sizer.add(row(logo,label("<b>GIGA</b>   ·   CONTROL CENTER",true),null,label("PixInsight "+CoreApplication.instance+"   /   OSC")));
       this.sizer.add(group("Sorgenti lineari",field("Master Ha / OIII",primary),info,field("Oggetto",targetEdit),
          field("Filtro Ha / OIII",filterEdit),field("Telescopio",scopeEdit),instrument,field("Master SII / OIII",second),registration));
       this.sizer.add(group("Elaborazione su copie",row(...choices,null,workflow),field("Modalità",mode),

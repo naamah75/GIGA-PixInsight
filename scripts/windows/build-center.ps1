@@ -17,5 +17,6 @@ $monitor = [IO.Path]::Combine([IO.Directory]::GetParent($dest).FullName,'GIGA Mo
 if(!(Test-Path -LiteralPath $monitor)){$monitor=$monitor.Replace('GIGA Monitor.exe','GIGA PixInsight.exe')}
 [IO.File]::WriteAllLines((Join-Path $dest 'GigaInstall.jsh'),[string[]]@(('const GIGA_PROJECT = "' + $project + '";'),('const GIGA_MONITOR = "' + $monitor + '";')),$utf8)
 Copy-Item -LiteralPath (Join-Path $src 'GIGA.png') -Destination (Join-Path $dest 'GIGA.png') -Force
+Copy-Item -LiteralPath (Join-Path $src 'GIGA.svg') -Destination (Join-Path $dest 'GIGA.svg') -Force
 Copy-Item -Path (Join-Path $root 'agents\osc\vendor\LICENSE-*.txt') -Destination $dest -Force
 Write-Output $dest

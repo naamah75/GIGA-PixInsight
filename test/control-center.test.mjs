@@ -46,7 +46,10 @@ test('Codex reference estimate counts cached input once',()=>{
 });
 test('panel snapshots copies and starts a detached worker without running a watcher',()=>{
   const panel=fs.readFileSync(new URL('../pjsr/GIGA/GIGAControlCenter.js',import.meta.url),'utf8');
-  new vm.Script(panel.replace(/^#.*$/gm,''));
+  new vm.Script(panel.replace(/^#.*$/gm,'').replaceAll('#__FILE__','"GIGAControlCenter.js"'));
+  assert.match(panel,/^#feature-icon GIGA\.svg$/m);
+  assert.match(panel,/Bitmap\.fromSVGFile\(icons\+"GIGA\.svg"/);
+  assert.ok(fs.existsSync(new URL('../pjsr/GIGA/GIGA.svg',import.meta.url)));
   assert.match(panel,/ExternalProcess\.startDetached\(node,\[worker,id\]\)/);
   assert.doesNotMatch(panel,/runWatcher\(|view\.window\.saveAs|view\.window\.forceClose/);
   assert.match(panel,/#feature-id GIGAControlCenter : NAAMAH Systems > GIGA Control Center/);
