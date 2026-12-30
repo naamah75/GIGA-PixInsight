@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // ============================================================================
 // Hierarchical Memory System
 //
@@ -449,7 +450,7 @@ export function agreeingEntries(entries) {
 
 function loadTaxonomySafe() {
   try {
-    const taxPath = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'target-taxonomy.json');
+    const taxPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'target-taxonomy.json');
     if (fs.existsSync(taxPath)) return JSON.parse(fs.readFileSync(taxPath, 'utf-8')).categories || {};
   } catch {}
   return {};

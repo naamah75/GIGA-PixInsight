@@ -1,4 +1,13 @@
 node_modules/
+*.xssk
+*.xsk
+*.pfx
+*.p12
+*.pem
+*.xsgn
+*.xisf
+*.fits
+*.fit
 build/
 dist/
 *.js.map

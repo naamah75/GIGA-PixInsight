@@ -30,6 +30,7 @@ import { measureBaselineTexture, recordPsfField } from '../ops/quality-gates.mjs
 import { getStats } from '../ops/stats.mjs';
 import { setiStretch } from '../ops/stretch.mjs';
 import { shoCombine, shoHueShift, measurePaletteBalance, repairStarResiduals } from '../ops/sho-palette.mjs';
+import {borderStats,tryGradient} from '../osc/gradient-trial.mjs';
 import { runGC, runSCNR } from '../ops/gradient.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -76,7 +77,12 @@ export function detectNarrowbandWorkflow(F) {
 }
 
 /** Background flatness of a mono view: 8x8 grid of cell medians in units of pixel sigma. */
-export async function backgroundGrid(ctx, viewId) {
+export async function backgroundGrid(ctx, viewId, adaptive=false) {
+  if(adaptive){
+    const r=await ctx.pjsr('JSON.stringify(('+borderStats.toString()+')(ImageWindow.windowById('+JSON.stringify(viewId)+').mainView.image))');
+    if(r.status!=='ok')throw Error(r.error?.message||'Misura del fondo fallita');
+    return JSON.parse(r.result);
+  }
   const r = await ctx.pjsr(`
     var img = ImageWindow.windowById('${viewId}').mainView.image;
     var W = img.width, H = img.height, n = 8;
@@ -90,9 +96,9 @@ export async function backgroundGrid(ctx, viewId) {
     var edge = [];
     for (var i = 0; i < cells.length; i++) { var gx = i % n, gy = Math.floor(i / n); if (gx === 0 || gy === 0 || gx === n-1 || gy === n-1) edge.push(cells[i]); }
     edge.sort(function (a, b) { return a - b; });
-    JSON.stringify({ edgeSpread: edge[edge.length-1] - edge[0], edgeMin: edge[0], edgeMax: edge[edge.length-1] });
+    JSON.stringify({edgeSpread:edge[edge.length-1]-edge[0],edgeMin:edge[0],edgeMax:edge[edge.length-1]});
   `);
-  return JSON.parse(r.outputs?.consoleOutput || '{"edgeSpread":0}');
+  return JSON.parse(r.outputs?.consoleOutput || '{\"edgeSpread\":0}');
 }
 
 /** Resolve the effective nb options + stretch target/headroom (profile-driven; F.narrowband overrides). */
@@ -223,14 +229,20 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
 
   const masters = [{ key: 'H', path: F.Ha || F.H, id: 'FILTER_Ha' }, { key: 'O', path: F.O, id: 'FILTER_O' }];
   if (workflow === 'SHO') masters.push({ key: 'S', path: F.S, id: 'FILTER_S' });
+  const plans={};
+  const executeRC=id=>{
+    const call=`P.executeOn(ImageWindow.windowById('${id}').mainView)`;
+    return opts.decide?`if(!${call})throw Error("Process failed");`:`${call};`;
+  };
   const result = { targetName, views: {}, stats: {}, previews: {}, narrowband: { workflow, palette: nb.palette, starLayers: {}, gradient: {}, linearStarless: {} } };
 
   // Result cache: channel chain (align -> BXT/NXT -> SXT -> stretch -> NXT post -> repair).
   const prepT0 = Date.now();
   const cacheKey = computeNbCacheKey(F, nb, target, headroom);
   const cacheDir = path.join(CACHE_DIR, `${cacheKey}_nb`);
-  const cacheHit = (!nb.noCache && !opts.noCache) ? await loadNbCache(ctx, cacheDir, masters, result, outputDir, starless, log) : false;
-  if (!cacheHit) log(`[NB-PREP] NB cache MISS (${cacheKey}) — running full channel chain`);
+  const cacheHit = (!nb.noCache && !opts.noCache && !opts.decide) ? await loadNbCache(ctx, cacheDir, masters, result, outputDir, starless, log) : false;
+  if(opts.decide)log('[NB-PREP] Adaptive · isolated channel export');
+  else if (!cacheHit) log(`[NB-PREP] NB cache MISS (${cacheKey}) — running full channel chain`);
 
   async function runChain() {
   // --------------------------------------------------------------------------
@@ -296,10 +308,23 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
   for (const m of masters) {
     log(`\n[NB-PREP] Linear processing ${m.key} (${m.id})...`);
 
-    const g0 = await backgroundGrid(ctx, m.id);
-    if (g0.edgeSpread > nb.gradientEdgeSigma) {
-      await runGC(ctx, m.id);
-      const g1 = await backgroundGrid(ctx, m.id);
+    const g0 = await backgroundGrid(ctx, m.id,!!opts.decide);
+    const plan=plans[m.key]=opts.decide?.(m.key,g0,nb.gradientEdgeSigma);
+    const stage=name=>{if(plan)opts.onStage?.(m.key+' · '+name);};
+    opts.onGradient?.(m.key,g0.edgeSpread,nb.gradientEdgeSigma);
+    if(plan?.gradient){
+      stage('GradientCorrection · prova su copia');
+      const trial=await tryGradient(ctx,m.id,g0);
+      plan.gradientTrial=trial;
+      const msg='GradientCorrection '+(trial.applied?'applicata':'scartata')+' · '+trial.reason+
+        ' · '+g0.edgeSpread.toFixed(2)+'σ → '+(trial.after?trial.after.edgeSpread.toFixed(2)+'σ':'n.d.');
+      plan.reasons.push(msg);
+      opts.onTrial?.(m.key,msg,trial);
+      log(msg);
+      result.narrowband.gradient[m.key]={before:g0.edgeSpread,after:trial.after?.edgeSpread,applied:trial.applied};
+    }else if(!plan&&g0.edgeSpread>nb.gradientEdgeSigma){
+      await runGC(ctx,m.id);
+      const g1=await backgroundGrid(ctx,m.id);
       log(`  Gradient: border spread ${g0.edgeSpread.toFixed(2)}σ → GC → ${g1.edgeSpread.toFixed(2)}σ`);
       result.narrowband.gradient[m.key] = { before: g0.edgeSpread, after: g1.edgeSpread, applied: true };
     } else {
@@ -307,17 +332,27 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
       result.narrowband.gradient[m.key] = { before: g0.edgeSpread, applied: false };
     }
 
+    stage('BlurXTerminator · correzione');
     // WI-26 D: PSF field map of the LINEAR Ha master before/after the BXT correct-only pass (advisory)
     if (m.key === 'H') await recordPsfField(ctx, m.id, opts.brief, 'before_bxt_correct', log);
-    await pjsrOrDie(`var P=new BlurXTerminator;P.correct_only=true;P.adjust_star_halos=0.00;P.AI_file='';P.device=0;P.executeOn(ImageWindow.windowById('${m.id}').mainView);`, `BXT correct ${m.key}`);
+    await pjsrOrDie(`var P=new BlurXTerminator;P.correct_only=true;P.adjust_star_halos=0.00;P.AI_file='';P.device=0;${executeRC(m.id)}`, `BXT correct ${m.key}`);
     if (m.key === 'H') await recordPsfField(ctx, m.id, opts.brief, 'after_bxt_correct', log);
-    await pjsrOrDie(`var P=new BlurXTerminator;P.correct_only=false;P.sharpen_stars=0.25;P.sharpen_nonstellar=${nb.bxtNonstellar};P.adjust_star_halos=0.00;P.auto_nonstellar_psf=true;P.AI_file='';P.device=0;P.executeOn(ImageWindow.windowById('${m.id}').mainView);`, `BXT sharpen ${m.key}`);
-    const dn = nb.nxtLinear?.[m.key] ?? 0.30;
-    await pjsrOrDie(`var P=new NoiseXTerminator;P.denoise=${dn};P.detail=0.15;P.executeOn(ImageWindow.windowById('${m.id}').mainView);`, `NXT linear ${m.key}`);
-    log(`  BXT correct + sharpen(${nb.bxtNonstellar}) + NXT(${dn}) done`);
+    if(!plan||plan.sharpen){
+      stage('BlurXTerminator · dettaglio');
+      await pjsrOrDie(`var P=new BlurXTerminator;P.correct_only=false;P.sharpen_stars=0.25;P.sharpen_nonstellar=${nb.bxtNonstellar};P.adjust_star_halos=0.00;P.auto_nonstellar_psf=true;P.AI_file='';P.device=0;${executeRC(m.id)}`, `BXT sharpen ${m.key}`);
+    }
+    const denoise=async()=>{
+      stage('NoiseXTerminator · lineare');
+      const dn = nb.nxtLinear?.[m.key] ?? 0.30;
+      await pjsrOrDie(`var P=new NoiseXTerminator;P.denoise=${dn};P.detail=0.15;${executeRC(m.id)}`, `NXT linear ${m.key}`);
+    };
+    if(!plan||plan.order==='before')await denoise();
+    stage('StarXTerminator');
 
     const before = (await ctx.listImages()).map(i => i.id);
-    await pjsrOrDie(`var P=new StarXTerminator;P.stars=true;P.unscreen=false;P.overlap=0.20;P.AI_file='';P.device=0;P.executeOn(ImageWindow.windowById('${m.id}').mainView);`, `SXT ${m.key}`);
+    await pjsrOrDie(`var P=new StarXTerminator;if('output_stars' in P)P.output_stars=true;else P.stars=true;
+      if('unscreen_stars' in P)P.unscreen_stars=false;else P.unscreen=false;
+      P.overlap=0.20;P.AI_file='';P.device=0;${executeRC(m.id)}`, `SXT ${m.key}`);
     const starV = (await ctx.listImages()).find(i => !before.includes(i.id));
     if (starV) {
       const starPath = path.join(outputDir, `stars_linear_${m.key}.xisf`);
@@ -333,6 +368,8 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
       else await ctx.pjsr(`var w=ImageWindow.windowById('stars_${m.key}');if(!w.isNull)w.forceClose();`);
       log(`  SXT: starless ${m.id}; linear stars saved → ${path.basename(starPath)}`);
     }
+    if(plan&&!starV)throw Error('Livello stelle assente · '+m.key);
+    if(plan?.order==='after')await denoise();
     // Linear starless snapshot (restore point for reload_narrowband_channel).
     const linPath = path.join(outputDir, `FILTER_${m.key}_linear_starless.xisf`);
     await pjsrOrDie(`var w=ImageWindow.windowById('${m.id}');w.saveAs('${esc(linPath)}',false,false,false,false);w.mainView.id='${m.id}';`, `linear snapshot ${m.key}`);
@@ -345,6 +382,7 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
   // --------------------------------------------------------------------------
   log(`\n[NB-PREP] Unlinked Seti stretch per channel (target=${target})...`);
   for (const m of masters) {
+    if(opts.decide)opts.onStage?.(m.key+' · Stretch');
     await setiStretch(ctx, m.id, { targetMedian: target, hdrAmount: 0.25, hdrKnee: 0.35, hdrHeadroom: headroom });
     result.stats[m.key.toLowerCase() === 'h' ? 'ha' : m.key.toLowerCase()] = await getStats(ctx, m.id);
     log(`  ${m.key}: median=${(await getStats(ctx, m.id)).median.toFixed(4)}`);
@@ -352,8 +390,9 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
   // Per-channel post-stretch denoise (before palette gains amplify the noise)
   for (const m of masters) {
     const dn = nb.nxtPost?.[m.key];
-    if (!dn) continue;
-    await pjsrOrDie(`var P=new NoiseXTerminator;P.denoise=${dn};P.detail=0.15;P.executeOn(ImageWindow.windowById('${m.id}').mainView);`, `NXT post ${m.key}`);
+    if (!dn||(plans[m.key]&&!plans[m.key].post)) continue;
+    if(opts.decide)opts.onStage?.(m.key+' · NoiseXTerminator post');
+    await pjsrOrDie(`var P=new NoiseXTerminator;P.denoise=${dn};P.detail=0.15;${executeRC(m.id)}`, `NXT post ${m.key}`);
     log(`  NXT post-stretch ${m.key}: ${dn}`);
   }
 
@@ -361,6 +400,7 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
   // (fast reducers on full-frame sensors). Only acts near stars OUTSIDE the Ha
   // envelope — the nebula / center is never touched.
   if (nb.repairStarResiduals && Object.keys(result.narrowband.starLayers).length) {
+    opts.onStage?.('Riparazione residui stellari');
     const rep = await repairStarResiduals(ctx, masters.map(m => m.id), Object.values(result.narrowband.starLayers), { protect_view: 'FILTER_Ha' });
     log(`  Star-residual repair: ${rep.map(x => `${x.view} ${(x.weightMean * 100).toFixed(2)}%`).join(', ')} of pixels (outside nebula only)`);
     result.narrowband.residualRepair = rep;
@@ -372,10 +412,18 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
     await runChain();
     result.narrowband.prepSeconds = Math.round((Date.now() - prepT0) / 1000);
     log(`  [NB-PREP] channel chain took ${result.narrowband.prepSeconds}s`);
-    try { await saveNbCache(ctx, cacheDir, masters, result, workflow, log); }
+    if(!opts.decide)try { await saveNbCache(ctx, cacheDir, masters, result, workflow, log); }
     catch (e) { log(`  [NB-PREP] NB cache save skipped: ${e.message}`); }
     // Self-contained run dir: stretched channels alongside the snapshots.
     for (const m of masters) {
+      if(opts.decide){
+        const out=path.join(outputDir,m.id+'.xisf');
+        if(fs.existsSync(out))throw Error('Canale già presente · '+m.id);
+        await pjsrOrDie(`var w=ImageWindow.windowById('${m.id}');
+          if(w.isNull||!w.saveAs('${esc(out)}',false,false,false,false))throw Error("Channel export failed");
+          w.mainView.id='${m.id}';`, 'Export '+m.key);
+        continue;
+      }
       const cf = path.join(cacheDir, `${m.id}.xisf`);
       if (fs.existsSync(cf)) { try { linkOrCopy(cf, path.join(outputDir, `${m.id}.xisf`)); } catch { /* */ } }
     }
@@ -392,6 +440,7 @@ export async function runNarrowbandPrep(ctx, config, opts = {}) {
   if (workflow === 'SHO') result.views.s = 'FILTER_S';
 
   // --------------------------------------------------------------------------
+  if(opts.decide)opts.onStage?.('Composizione di riferimento e misure di qualità');
   // Initial palette composite (the agent can rebuild with sho_combine)
   // --------------------------------------------------------------------------
   log(`\n[NB-PREP] Initial palette: ${nb.palette}`);

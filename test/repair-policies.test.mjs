@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const rp = await import(path.join(ROOT, 'agents/llm/repair-policies.mjs'));
+const rp = await import('../agents/llm/repair-policies.mjs');
 const { parseGateFailure, findRepairPolicy, checkRepairForbids, createRepairTracker, parseFinishResult, isPassResult } = rp;
 
 // Real strings from run_2026-06-23_efe2138e/trace.jsonl (resultSummary, truncated by the tracer).

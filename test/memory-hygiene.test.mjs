@@ -1,12 +1,13 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mem-hyg-'));
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const mem = await import(path.join(ROOT, 'agents/memory/hierarchical-memory.mjs'));
+process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mem-hyg-'));
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const mem = await import('../agents/memory/hierarchical-memory.mjs');
 
 const brief = { target: { name: 'M51', classification: 'galaxy_spiral', fieldCharacteristics: {} }, dataDescription: { workflow: 'LRGB' } };
 

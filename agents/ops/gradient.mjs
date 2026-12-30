@@ -5,12 +5,13 @@
 /**
  * Run GradientCorrection on a view (with cleanup of model images).
  */
-export async function runGC(ctx, viewId) {
+export async function runGC(ctx, viewId, strict=false) {
   const beforeIds = (await ctx.listImages()).map(i => i.id);
   const r = await ctx.pjsr(`
     var P = new GradientCorrection;
-    P.executeOn(ImageWindow.windowById('${viewId}').mainView);
+    if(!P.executeOn(ImageWindow.windowById('${viewId}').mainView)&&${strict?'true':'false'})throw Error('GradientCorrection failed');
   `);
+  if(strict&&r.status==='error')throw Error(r.error?.message||'GradientCorrection failed');
   if (r.status === 'error') ctx.log('  [GC] WARN: ' + r.error?.message);
   // Close any model images GC may produce
   const newImgs = await ctx.detectNewImages(beforeIds);

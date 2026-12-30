@@ -28,6 +28,8 @@ export function loadResumeInfo(store, brief, config, buildPrompt) {
   if (!fs.existsSync(rec)) throw new Error(`Cannot resume: ${rec} not found (no recorded session id)`);
   const info = JSON.parse(fs.readFileSync(rec, 'utf-8'));
   if (!info.sessionId) throw new Error('Cannot resume: no sessionId recorded');
+  if ((info.provider || 'claude') !== (brief?.provider || 'claude')) throw Error('Session provider mismatch');
+  if (info.provider === 'codex' && !(info.used < info.limit)) throw Error('Codex budget exhausted');
   let state = 'compose';
   try {
     const f = agentStatePath(store.baseDir, agentName);
@@ -35,5 +37,6 @@ export function loadResumeInfo(store, brief, config, buildPrompt) {
   } catch {}
   const pf = latestSystemPromptFile(store.baseDir, agentName);
   const systemPrompt = pf ? fs.readFileSync(pf, 'utf-8') : buildPrompt(brief, config);
-  return { sessionId: info.sessionId, cwd: info.cwd || process.cwd(), state, systemPrompt, promptSource: pf || 'rebuilt-from-brief' };
+  const saved = info.provider === 'codex' ? { codexModel: info.model, codexEffort: info.effort } : {};
+  return { ...saved, sessionId: info.sessionId, cwd: info.cwd || process.cwd(), state, systemPrompt, promptSource: pf || 'rebuilt-from-brief' };
 }

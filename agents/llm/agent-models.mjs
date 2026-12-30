@@ -28,20 +28,26 @@ export function parseModelFlags(argv) {
 }
 
 /** Resolve the table. cli = parseModelFlags(argv); config = parsed config JSON. */
-export function resolveAgentModels(cli = {}, config = {}) {
+export function resolveAgentModels(cli = {}, config = {}, provider = 'claude') {
   const res = {};
   for (const [name, def] of Object.entries(AGENT_MODELS)) {
-    const cfg = (config && config.models && config.models[name]) || {};
+    const cfg = (provider === 'codex' ? config?.codexModels : config?.models)?.[name] || {};
     const c = cli[name] || {};
     res[name] = {
       ...def,
+      ...(provider === 'codex' ? { model: 'inherit', fallbackModel: undefined } : {}),
       ...(cfg.model !== undefined ? { model: cfg.model } : {}),
       ...(cfg.effort !== undefined ? { effort: cfg.effort } : {}),
-      ...(cfg.fallbackModel !== undefined ? { fallbackModel: cfg.fallbackModel } : {}),
+      ...(provider === 'claude' && cfg.fallbackModel !== undefined ? { fallbackModel: cfg.fallbackModel } : {}),
       ...(cfg.maxTurns !== undefined ? { maxTurns: cfg.maxTurns } : {}),
       ...(c.model !== undefined ? { model: c.model } : {}),
       ...(c.effort !== undefined ? { effort: c.effort } : {}),
     };
+  }
+  if (provider === 'codex') for (const [name, entry] of Object.entries(res)) {
+    if (!Number.isSafeInteger(entry.maxTurns) || entry.maxTurns < 1) throw Error('Invalid maxTurns: ' + name);
+    if (typeof entry.model !== "string" || !/^[a-zA-Z0-9][\w.-]*$/.test(entry.model) || /^(opus|sonnet|haiku|claude)/i.test(entry.model)) throw Error('Invalid Codex model: ' + entry.model);
+    if (entry.effort && !['minimal','low','medium','high','xhigh'].includes(entry.effort)) throw Error('Invalid effort: ' + entry.effort);
   }
   return res;
 }

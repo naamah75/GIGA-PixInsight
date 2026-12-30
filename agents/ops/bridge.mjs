@@ -108,7 +108,9 @@ export function createBridgeContext(opts = {}) {
   }
 
   async function send(tool, proc, params, sendOpts) {
+    const origin=opts.prepareCommand?new Error().stack:'';
     if (tool !== 'list_open_images') await waitForWarmWatcher();
+    if (opts.beforeSend) await opts.beforeSend(tool);
     return new Promise(async (resolve, reject) => {
       const id = crypto.randomUUID();
       // Windows: drive paths embedded in PJSR lose their backslashes; rewrite them to forward slashes.
@@ -119,6 +121,7 @@ export function createBridgeContext(opts = {}) {
         executeMethod: sendOpts?.exec || 'executeGlobal',
         targetView: sendOpts?.view || null
       };
+      opts.prepareCommand?.(cmd,origin);
       // Crash forensics: PixInsight 1.9.5 aborts (uncaught C++ exception, EXC_BAD_ACCESS/SIGABRT)
       // on some scripted calls on 60 MP images; the crash report has no symbols, so record the
       // last command sent. After a crash, read ~/.pixinsight-mcp/bridge/last-command.json.
@@ -152,6 +155,11 @@ export function createBridgeContext(opts = {}) {
           } catch (e) { /* retry */ }
         }
         att++;
+        if (opts.isClosed?.()) {
+          clearInterval(poll);
+          reject(Error('Dedicated PixInsight watcher disconnected'));
+          return;
+        }
         // Every 100 polls (~10 seconds), check if PixInsight is still alive
         if (att % 100 === 0 && att > 0) {
           const alive = await isAlive();

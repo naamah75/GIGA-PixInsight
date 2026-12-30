@@ -1171,7 +1171,8 @@ async function evaluateFinishGatesInner(ctx, store, brief, viewId, agentName, op
   if (opts.aesthetic ?? (mode === 'run')) try {
     const ag = brief?.processingProfile?.aesthetic_gate;
     const blocking = ag?.blocking === true && Number.isFinite(ag?.min_score) && !isStarless && !brief?.dataDescription?.narrowband;
-    const crit = await critiqueAesthetic(ctx, viewId, { baseDir: store?.baseDir, label: `finish_${variantId || viewId}`, maxDim: 1500, model: brief?.models?.critic || 'opus', brief });
+    opts.onCritic?.();
+    const crit = await critiqueAesthetic(ctx, viewId, { baseDir: store?.baseDir, label: `finish_${variantId || viewId}`, maxDim: 1500, model: brief?.models?.critic || 'opus', brief, onJudge:opts.onJudge });
     if (crit.error) {
       warnings.push(`AESTHETIC CRITIC SKIPPED: ${crit.error} (advisory - inspect visually).`);
     } else {

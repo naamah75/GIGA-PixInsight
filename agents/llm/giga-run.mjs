@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ============================================================================
-// GIGA Pipeline Runner — Single mega-agent via Claude Max (claude -p subprocess)
+// GIGA Pipeline Runner — Single mega-agent via a selectable CLI provider
 // Uses the giga-orchestrator prompt with ALL tools available.
 // ============================================================================
 import fs from 'fs';
@@ -25,6 +25,8 @@ import { createBridgeContext } from '../ops/bridge.mjs';
 import { getStats, measureUniformity, measureLumTilt, subtractSkyPlane } from '../ops/stats.mjs';
 import { ArtifactStore, getBestVariant } from '../artifact-store.mjs';
 import { generateBrief } from '../classifier.mjs';
+import { CodexAgent } from './engine-codex.mjs';
+import { checkCodex } from './codex-cli.mjs';
 import { MaxAgent } from './engine-max.mjs';
 import { buildToolSet, formatCriticalSummary } from './tools.mjs';
 import { resolveAgentModels, parseModelFlags, fallbackFired, formatModelTable } from './agent-models.mjs';
@@ -55,6 +57,10 @@ function checkDiskSpace() {
 
   function getFreeGB(mountPoint) {
     try {
+      if (process.platform === 'win32') {
+        const s = fs.statfsSync(mountPoint === '/' ? os.homedir() : os.tmpdir());
+        return Math.floor(s.bavail * s.bsize / 2 ** 30);
+      }
       // df -g gives output in GB on macOS
       const output = execSync(`df -g '${mountPoint}' 2>/dev/null`, { encoding: 'utf-8' });
       const lines = output.trim().split('\n');
@@ -92,6 +98,8 @@ const args = process.argv.slice(2);
 const opts = {};
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--config' && args[i + 1]) opts.configPath = args[++i];
+  else if (args[i].startsWith('--provider=')) opts.provider = args[i].slice(11);
+  else if (args[i] === '--provider') opts.provider = args[++i] || 'invalid';
   else if (args[i] === '--intent') opts.intent = args[++i];
   else if (args[i] === '--base-run') opts.baseRun = args[++i];   // B1 warm-start
   else if (args[i] === '--keep-runs') opts.keepRuns = parseInt(args[++i], 10);   // WI-24
@@ -107,7 +115,7 @@ for (let i = 0; i < args.length; i++) {
 }
 
 if (!opts.configPath) {
-  console.error('Usage: node agents/llm/giga-run.mjs --config /path/to/config.json [--intent "..."] [--base-run <runId>] [--resume-agent <runId>]');
+  console.error('Usage: node agents/llm/giga-run.mjs --config /path/to/config.json [--provider claude|codex] [--intent "..."] [--base-run <runId>] [--resume-agent <runId>]');
   process.exit(1);
 }
 
@@ -119,7 +127,23 @@ async function main() {
   const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
 
   console.log('='.repeat(60));
-  console.log('  GIGA Pipeline — Single Mega-Agent via Claude Max');
+  const savedBrief = opts.resumeAgent ? new ArtifactStore(opts.resumeAgent).loadBrief() : null;
+  const provider = opts.provider ?? savedBrief?.provider ?? config.provider ?? 'claude';
+  if (!['claude', 'codex'].includes(provider)) throw Error('Unknown provider: ' + provider);
+  if (opts.resumeAgent && (savedBrief?.provider || 'claude') !== provider) throw Error('Cannot change provider on resume');
+  const Agent = provider === 'codex' ? CodexAgent : MaxAgent;
+  const AGENT_MODELS = resolveAgentModels(parseModelFlags(args), config, provider);
+  if (Object.hasOwn(config,'osc')) {
+    if (!opts.dryRun) checkDiskSpace();
+    const { runOsc } = await import('../osc/workflow.mjs');
+    return runOsc(config, opts, provider, AGENT_MODELS);
+  }
+  if (savedBrief?.codexModels && provider === 'codex') Object.assign(AGENT_MODELS, savedBrief.codexModels);
+  if (provider === 'codex' && !opts.dryRun) {
+    checkCodex();
+    if (/[\\/']/.test(config.files?.targetName || '')) throw Error('Unsafe output name');
+  }
+  console.log('  GIGA Pipeline — provider:', provider);
   console.log('  Target:', config.files?.targetName || config.name);
   console.log('  Config:', configPath);
   console.log('='.repeat(60));
@@ -134,11 +158,12 @@ async function main() {
   // Classification
   console.log('\n--- Classification ---');
   // WI-07b: --resume-agent reuses the saved brief of the crashed run
-  const savedBrief = opts.resumeAgent ? new ArtifactStore(opts.resumeAgent).loadBrief() : null;
   if (opts.resumeAgent && !savedBrief) { console.error(`Cannot resume: no brief.json in run ${opts.resumeAgent}`); process.exit(1); }
   const brief = savedBrief || generateBrief(config, { intent: opts.intent });
   // WI-08: explicit per-agent model table (CLI > config.models > defaults)
-  const AGENT_MODELS = resolveAgentModels(parseModelFlags(args), config);
+  brief.provider = provider;
+  if (provider === 'codex') brief.codexModels = AGENT_MODELS;
+  brief.criticSettings = AGENT_MODELS.aesthetic_critic;
   brief.models = { ...(brief.models || {}), critic: AGENT_MODELS.aesthetic_critic.model };
   console.log('\n--- Agent models ---');
   console.log(formatModelTable(AGENT_MODELS));
@@ -171,6 +196,8 @@ async function main() {
   const ctx = createBridgeContext({ log: console.log });
   try {
     const imgs = await ctx.listImages();
+    // Upstream prep and the optional core post-pass may close all windows.
+    if (provider === 'codex' && imgs.length) throw Error('Save and close open PixInsight images before starting GIGA');
     console.log(`\nPixInsight connected (${imgs.length} images open)`);
   } catch (err) {
     console.error(`Cannot reach PixInsight: ${err.message}`);
@@ -183,6 +210,9 @@ async function main() {
     const store = new ArtifactStore(opts.postPassOnly);
     _currentStore = store;
     const ppBrief = store.loadBrief() || brief;
+    ppBrief.provider = provider;
+    ppBrief.criticSettings = brief.criticSettings;
+    ppBrief.models = brief.models;
     ppBrief.runLabel = store.runId.split('_').pop().slice(0, 8);
     const fsel = store.readFinalSelection();
     if (!fsel || !fs.existsSync(fsel.variant_path)) { console.error(`No usable final-selection.json in ${store.runId}`); process.exit(1); }
@@ -191,12 +221,12 @@ async function main() {
       try {
         agentRuns.push(makeAgentRunRecord(name, AGENT_MODELS[name]?.model, res));
         const cfg = AGENT_MODELS[name];
-        store.recordAgentRun(name, { agent: name, requestedModel: cfg.model, effort: cfg.effort, fallbackModel: cfg.fallbackModel,
+        store.recordAgentRun(name, { agent: name, provider, requestedModel: cfg.model, effort: cfg.effort, fallbackModel: cfg.fallbackModel,
           actualModels: res?.actualModels || [], num_turns: res?.num_turns ?? res?.turnCount, duration_ms: res?.duration_ms ?? res?.elapsedMs, usage: res?.usage });
       } catch (e) { console.log(`  recordAgentRun skipped: ${e.message}`); }
     };
     const t0 = Date.now();
-    const ppDir = path.join(store.baseDir, 'core_post_pass');   // never write next to the masters
+    const ppDir = provider === 'codex' ? fs.mkdtempSync(path.join(store.baseDir, 'core_post_pass-')) : path.join(store.baseDir, 'core_post_pass');   // never write next to the masters
     fs.mkdirSync(ppDir, { recursive: true });
     const pp = await runCorePostPass({ ctx, store, brief: ppBrief, AGENT_MODELS, recordAgent: recordAgentPP, finalSelection: fsel,
       outputDir: ppDir, targetName: config.files?.targetName || 'Target', exportSource: null });
@@ -236,7 +266,7 @@ async function main() {
       }
       return out;
     };
-    if (!fs.existsSync(tp)) fs.writeFileSync(tp, JSON.stringify({ type: 'run_meta', ts: Date.now(), runId: store.runId, models: AGENT_MODELS, tools: toolStats() }) + '\n');
+    if (!fs.existsSync(tp)) fs.writeFileSync(tp, JSON.stringify({ type: 'run_meta', ts: Date.now(), runId: store.runId, provider, models: AGENT_MODELS, tools: toolStats() }) + '\n');
   } catch (e) { console.log(`  run_meta write skipped: ${e.message}`); }
   const agentRuns = [];
   _currentStore = store;
@@ -245,7 +275,7 @@ async function main() {
       agentRuns.push(makeAgentRunRecord(name, AGENT_MODELS[name]?.model, res));
       const cfg = AGENT_MODELS[name];
       const info = {
-        agent: name, requestedModel: cfg.model, effort: cfg.effort, fallbackModel: cfg.fallbackModel,
+        agent: name, provider, requestedModel: cfg.model, effort: cfg.effort, fallbackModel: cfg.fallbackModel,
         actualModels: res?.actualModels || [], num_turns: res?.num_turns ?? res?.turnCount, duration_ms: res?.duration_ms ?? res?.elapsedMs, usage: res?.usage,
       };
       store.recordAgentRun(name, info);
@@ -274,12 +304,12 @@ async function main() {
     // The old MCP server is dead; remove the sentinel BEFORE spawning or engine-max would kill the new session.
     try { fs.unlinkSync(path.join(store.baseDir, 'CRASH.json')); } catch {}
     try { store.manifest.status = 'running'; delete store.manifest.failReason; store._saveManifest(); } catch {}
-    const agent = new MaxAgent('giga_orchestrator', {
+    const agent = new Agent('giga_orchestrator', {
       systemPrompt: info.systemPrompt,
       agentName: 'giga_orchestrator',
       maxTurns: AGENT_MODELS.giga_orchestrator.maxTurns,
-      model: AGENT_MODELS.giga_orchestrator.model,
-      effort: AGENT_MODELS.giga_orchestrator.effort,
+      model: info.codexModel ?? AGENT_MODELS.giga_orchestrator.model,
+      effort: info.codexEffort ?? AGENT_MODELS.giga_orchestrator.effort,
       fallbackModel: AGENT_MODELS.giga_orchestrator.fallbackModel,
       store,
       brief,
@@ -343,7 +373,7 @@ Flatten the background color gradient on ${hasL ? 'both views (RGB first, then L
 Start with \`recall_memory\`, then \`measure_color_gradient\` with linear=true on \`${targetName}\` to get the baseline.
 Iterate correction scale until FLAT (score < 0.008) or until further scale costs faint signal.
 The corrected views MUST stay under these exact IDs. Do NOT stretch, denoise, run SXT/SPCC, export, or finish.`;
-      const gradAgent = new MaxAgent('gradient_agent', {
+      const gradAgent = new Agent('gradient_agent', {
         systemPrompt: buildGradientAgentPrompt(brief),
         agentName: 'gradient_agent',
         maxTurns: AGENT_MODELS.gradient_agent.maxTurns,
@@ -355,6 +385,7 @@ The corrected views MUST stay under these exact IDs. Do NOT stretch, denoise, ru
       });
       const gradResult = await gradAgent.run(gradInitial);
       recordAgent('gradient_agent', gradResult);
+      if (provider === 'codex' && (gradResult.crashError || gradResult.timedOut)) throw Error('Gradient agent interrupted');
       try {
         const tr = gradResult?.transcript;
         const gtext = Array.isArray(tr)
@@ -552,7 +583,7 @@ RULES:
   // finish phase (TODO: state machine) so star repair happens before the emergency relaxation.
   const mainMaxTurns = Math.round(AGENT_MODELS.giga_orchestrator.maxTurns * 1.2);
   console.log(`  Turn budget: maxTurns=${mainMaxTurns} (base ${AGENT_MODELS.giga_orchestrator.maxTurns} x1.2)`);
-  const agent = new MaxAgent('giga_orchestrator', {
+  const agent = new Agent('giga_orchestrator', {
     systemPrompt,
     agentName: 'giga_orchestrator',
     maxTurns: mainMaxTurns,
@@ -594,7 +625,7 @@ RULES:
     const why = (result.exitCode === 143 || result.signal === 'SIGTERM') ? 'wall-clock timeout (exit 143) while working' : 'stopped without finish';
     console.log(`\n--- Agent ${why} (${usedTurns}/${mainMaxTurns} turns): unattended nudge ${nudge}/2, resuming session ${result.sessionId} ---`);
     try { fs.appendFileSync(path.join(store.baseDir, 'trace.jsonl'), JSON.stringify({ type: 'run_meta', ts: Date.now(), event: 'unattended_nudge', nudge, usedTurns }) + '\n'); } catch { /* */ }
-    const again = new MaxAgent('giga_orchestrator', {
+    const again = new Agent('giga_orchestrator', {
       systemPrompt, agentName: 'giga_orchestrator', maxTurns: left,
       timeoutMs: Math.max(60, Math.ceil(left * 20 / 60)) * 60 * 1000,
       model: AGENT_MODELS.giga_orchestrator.model, effort: AGENT_MODELS.giga_orchestrator.effort,
@@ -622,7 +653,7 @@ RULES:
     writeRunSummary(store, { status: 'crashed', exitCode: result.exitCode ?? null, signal: result.signal ?? null, durationMs: elapsed });
     console.error(`CRASH: ${result.crashError.message}`);
     await writeRunArtifacts(store, 'crashed', { agentRuns, elapsedMs: elapsed, exitCode: result.exitCode ?? null, signal: result.signal ?? null, turns: result.turnCount || 0, failReason: result.crashError.message });
-    console.error(`\nRestart PixInsight + the watcher (full PI quit if it was the RAM-fragmentation crash), then:\n  node agents/llm/giga-run.mjs --config ${configPath} --resume-agent ${store.runId}`);
+    console.error(`\nRestart PixInsight + the watcher (full PI quit if it was the RAM-fragmentation crash), then:\n  node agents/llm/giga-run.mjs --config "${configPath}" --provider ${provider} --resume-agent ${store.runId}`);
     process.exit(77);
   }
 
@@ -641,6 +672,8 @@ RULES:
     outputDir = fallback; fs.mkdirSync(outputDir, { recursive: true });
   }
 
+  // A separate export directory prevents overwriting masters or prior exports.
+  if (provider === 'codex') outputDir = fs.mkdtempSync(path.join(outputDir, 'giga-'));
   const xisfPath = path.join(outputDir, `${targetName}_giga.xisf`);
   const pngPath = path.join(outputDir, `${targetName}_giga.png`);
 
@@ -839,10 +872,11 @@ RULES:
 async function runCorePostPass({ ctx, store, brief, AGENT_MODELS, recordAgent, finalSelection, outputDir, targetName, exportSource }) {
     try {
       console.log('\n--- C-tier: Core Specialist post-pass ---');
+      const Agent = brief.provider === 'codex' ? CodexAgent : MaxAgent;
       const megaPath = finalSelection.variant_path;
       const escMega = megaPath.replace(/'/g, "\\'");
       await ctx.pjsr(`var ws=ImageWindow.windows;for(var i=0;i<ws.length;i++){ws[i].forceClose();} var a=ImageWindow.open('${escMega}'); var w=a[0]; for(var i=1;i<a.length;i++)a[i].forceClose(); w.mainView.id='CORE_WORK'; w.show(); 'ok';`);
-      const coreAgent = new MaxAgent('core_specialist', {
+      const coreAgent = new Agent('core_specialist', {
         systemPrompt: buildCoreSpecialistPrompt(brief),
         agentName: 'core_specialist',
         maxTurns: AGENT_MODELS.core_specialist.maxTurns,
@@ -851,7 +885,9 @@ async function runCorePostPass({ ctx, store, brief, AGENT_MODELS, recordAgent, f
         fallbackModel: AGENT_MODELS.core_specialist.fallbackModel,
         store, brief,
       });
-      recordAgent('core_specialist', await coreAgent.run(`## CORE SPECIALIST TASK\nThe finished run-winner is open as \`CORE_WORK\` (a clone). Its surroundings are already what we want — improve ONLY its core (structure, no flat blob, no halo, no white-burn), masked, per your instructions. Leave \`CORE_WORK\` as your BEST result before stopping (restore your best clone into it). Do NOT touch the field/dust/stars.`));
+      const coreResult = await coreAgent.run(`## CORE SPECIALIST TASK\nThe finished run-winner is open as \`CORE_WORK\` (a clone). Its surroundings are already what we want — improve ONLY its core (structure, no flat blob, no halo, no white-burn), masked, per your instructions. Leave \`CORE_WORK\` as your BEST result before stopping (restore your best clone into it). Do NOT touch the field/dust/stars.`);
+      recordAgent('core_specialist', coreResult);
+      if (provider === 'codex' && (coreResult.crashError || coreResult.timedOut)) throw Error('Core agent interrupted');
       const specPath = path.join(outputDir, `${targetName}_core_spec.xisf`);
       const mergedPath = path.join(outputDir, `${targetName}_merged.xisf`);
       const chk = await ctx.pjsr(`var w=ImageWindow.windowById('CORE_WORK'); if(w.isNull){'MISSING';}else{w.saveAs('${specPath.replace(/'/g, "\\'")}',false,false,false,false);'ok';}`);

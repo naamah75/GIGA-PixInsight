@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const sm = await import(path.join(ROOT, 'agents/llm/state-machine.mjs'));
-const { buildToolSet } = await import(path.join(ROOT, 'agents/llm/tools.mjs'));
+const sm = await import('../agents/llm/state-machine.mjs');
+const { buildToolSet } = await import('../agents/llm/tools.mjs');
 const { createStateMachine, STATE_TOOLS, checkBranchCompleteness } = sm;
 
 const REQUIRED = ['inject_l_ifn', 'lift_dust', 'measure_dust_coverage', 'check_noise', 'measure_color_gradient',

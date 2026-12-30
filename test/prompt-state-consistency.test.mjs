@@ -6,13 +6,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'prompt-state-'));   // isolate from the real ledger (getChampions)
+process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'prompt-state-'));   // isolate from the real ledger (getChampions)
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { buildGigaOrchestratorPrompt } = await import(path.join(ROOT, 'agents/llm/prompts/giga-orchestrator.mjs'));
-const { generateBrief } = await import(path.join(ROOT, 'agents/classifier.mjs'));
-const { buildToolSet } = await import(path.join(ROOT, 'agents/llm/tools.mjs'));
-const { StateMachine, INTERNAL_TOOLS } = await import(path.join(ROOT, 'agents/llm/state-machine.mjs'));
+const { buildGigaOrchestratorPrompt } = await import('../agents/llm/prompts/giga-orchestrator.mjs');
+const { generateBrief } = await import('../agents/classifier.mjs');
+const { buildToolSet } = await import('../agents/llm/tools.mjs');
+const { StateMachine, INTERNAL_TOOLS } = await import('../agents/llm/state-machine.mjs');
 
 const { definitions } = buildToolSet('giga_orchestrator');          // hidden tools are excluded for this agent
 const SCHEMA = new Map(definitions.map((d) => [d.name, new Set(Object.keys(d.input_schema?.properties || {}))]));

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // ============================================================================
 // Promotion Ledger — cross-run learning: record which approaches get PROMOTED
 // (win) vs never win, so the pipeline stops re-trying things known not to work
@@ -112,7 +113,7 @@ export function canonicalizeApproach(v) {
   return toks.length ? Array.from(new Set(toks)).join('|') : 'unspecified';
 }
 
-const APPROVED_REGISTRY = path.join(path.dirname(new URL(import.meta.url).pathname), 'calibration', 'approved-images.json');
+const APPROVED_REGISTRY = path.join(path.dirname(fileURLToPath(import.meta.url)), 'calibration', 'approved-images.json');
 
 /**
  * If xisfPath was copied to a durable approved location (giga-run --approve),

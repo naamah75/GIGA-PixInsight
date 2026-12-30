@@ -117,8 +117,9 @@ if (process.env.PIX_RESUME === '1' && storeBaseDir) {
   if (r.restored) {
     traceSeq = Math.max(traceSeq, r.traceSeq || 0);
     // 'assess' blocks load_variant/list_variants; after a restart the agent must be able to reload its work
-    if (agentName === 'giga_orchestrator' && stateMachine.state === 'assess') stateMachine.state = 'generate_candidates';
+    if (process.env.PIX_RESTART !== '0' && agentName === 'giga_orchestrator' && stateMachine.state === 'assess') stateMachine.state = 'generate_candidates';
   }
+  else if (brief?.provider === 'codex') throw Error('Cannot restore GIGA state: ' + r.reason);
   else if (stateMachine && 'state' in stateMachine && agentName === 'giga_orchestrator') stateMachine.state = 'compose';  // permissive when no/invalid snapshot
   process.stderr.write(`[mcp] PIX_RESUME: ${r.restored ? 'state restored -> ' + stateMachine.state : 'not restored (' + r.reason + ') -> ' + stateMachine.state}\n`);
 }
@@ -186,14 +187,21 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 }));
 
 // Call tool (with state machine + trace + provenance + budget)
+let calls = 0;
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  // Reserve before awaiting: even concurrent requests cannot exceed the allowance.
+  if (brief?.provider === 'codex' && (!AGENT_MAX_TURNS || ++calls > AGENT_MAX_TURNS))
+    return { isError: true, content: [{ type: 'text', text: 'GIGA call budget exhausted' }] };
   const { name, arguments: args } = request.params;
+  if (process.env.PIX_LIST_ONLY === '1' && name !== 'list_open_images')
+    return { isError: true, content: [{ type: 'text', text: 'Read-only GIGA check' }] };
   const handler = handlers.get(name);
   if (!handler) {
     return { content: [{ type: 'text', text: `Unknown tool: ${name}` }] };
   }
 
   const seq = traceSeq++;
+  if (brief?.provider === 'codex') persistAgentState();
   const callStart = Date.now();
   _lastTool = name; _lastSeq = seq;
 
@@ -240,7 +248,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   // Swap guard: purge PI undo history (safe — never used by this pipeline) to keep swap
   // bounded. Replaces the old file-deletion approach which crashed PI. See swapGuard().
-  await swapGuard();
+  if (process.env.PIX_LIST_ONLY !== '1') await swapGuard();
 
   // === STATE MACHINE: check tool access ===
   const access = stateMachine.checkToolAccess(name);
@@ -384,12 +392,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     if (Array.isArray(result)) {
       const items = result.map(r => {
         if (r.type === 'image') {
+          if (brief?.provider === 'codex' && r.source?.data)
+            return { type: 'image', data: r.source.data, mimeType: r.source.media_type };
           return { type: 'text', text: `[Image saved to disk — use the Read tool to view the preview file]` };
         }
         return { type: 'text', text: r.text || String(r) };
       });
       if (items.length > 0) {
-        items[items.length - 1].text += budgetSuffix + crashNote;
+        if (items.at(-1).type === 'text') items.at(-1).text += budgetSuffix + crashNote;
+        else items.push({ type: 'text', text: budgetSuffix + crashNote });
       }
       return { content: items };
     }
@@ -414,6 +425,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 });
 
+// A no-tool first turn must also have a valid continuation snapshot.
+if (brief?.provider === 'codex' && !process.env.PIX_RESUME) persistAgentState();
 // Start
 const transport = new StdioServerTransport();
 await server.connect(transport);

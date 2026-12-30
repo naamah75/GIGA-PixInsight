@@ -1,12 +1,13 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const { writeRunArtifacts, makeAgentRunRecord, formatAgentTable } = await import(path.join(ROOT, 'agents/llm/run-artifacts.mjs'));
-const { ArtifactStore } = await import(path.join(ROOT, 'agents/artifact-store.mjs'));
-const { analyzeTrace } = await import(path.join(ROOT, 'agents/llm/trace-analyzer.mjs'));
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { writeRunArtifacts, makeAgentRunRecord, formatAgentTable } = await import('../agents/llm/run-artifacts.mjs');
+const { ArtifactStore } = await import('../agents/artifact-store.mjs');
+const { analyzeTrace } = await import('../agents/llm/trace-analyzer.mjs');
 
 function tmpStore() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wi25-'));

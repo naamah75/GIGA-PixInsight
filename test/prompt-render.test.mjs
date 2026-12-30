@@ -6,13 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Isolate from the user's real ledger (champions change the prompt).
-process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'prompt-render-'));
+process.env.USERPROFILE = process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'prompt-render-'));
 process.env.PIXINSIGHT_MCP_NO_AUTO_REFERENCE = '1';   // goldens must not depend on the registry / mounted volumes
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { buildGigaOrchestratorPrompt } = await import(path.join(ROOT, 'agents/llm/prompts/giga-orchestrator.mjs'));
-const { profileFor, generateBrief } = await import(path.join(ROOT, 'agents/classifier.mjs'));
-const tools = await import(path.join(ROOT, 'agents/llm/tools.mjs'));
+const { buildGigaOrchestratorPrompt } = await import('../agents/llm/prompts/giga-orchestrator.mjs');
+const { profileFor, generateBrief } = await import('../agents/classifier.mjs');
+const tools = await import('../agents/llm/tools.mjs');
 
 const GOLDEN = path.join(ROOT, 'test/golden/prompt-emission-vivid.txt');
 
@@ -52,7 +52,7 @@ test('planetary nebula never gets the natural block', () => {
 test('emission vivid render equals golden snapshot', () => {
   const p = render('emission_nebula', 'vivid');
   if (process.env.UPDATE_GOLDEN || !fs.existsSync(GOLDEN)) { fs.mkdirSync(path.dirname(GOLDEN), { recursive: true }); fs.writeFileSync(GOLDEN, p); }
-  assert.equal(p, fs.readFileSync(GOLDEN, 'utf-8'));
+  assert.equal(p, fs.readFileSync(GOLDEN, 'utf-8').replace(/\r\n/g, '\n'));
 });
 
 test('classifier: galaxies moderate, cluster and nebulae vivid, config override wins', () => {
@@ -82,7 +82,7 @@ test('Gate 7 thresholds: galaxy_spiral 0.45 warns (look.target), blocks only abo
 });
 
 test('ledger color_richness: galaxy uses closeness to target; others keep cap formula', async () => {
-  const { scoreVariantDimensions } = await import(path.join(ROOT, 'agents/ledger.mjs'));
+  const { scoreVariantDimensions } = await import('../agents/ledger.mjs');
   const sat = { p90S: 0.40 };
   assert.ok(Math.abs(scoreVariantDimensions({ saturation: sat, classification: 'galaxy_spiral', targetP90: 0.40, maxP90: 0.5 }).color_richness - 1) < 1e-9);
   const lo = scoreVariantDimensions({ saturation: { p90S: 0.20 }, classification: 'galaxy_spiral', targetP90: 0.40 }).color_richness;
@@ -239,7 +239,7 @@ test('prep-owned numbers come from the profile stretch block', () => {
 });
 
 test('gate table: aesthetic row shows the real (advisory) status; outer_halo classes listed', async () => {
-  const { renderGateTable } = await import(path.join(ROOT, 'agents/llm/prompts/giga-orchestrator.mjs'));
+  const { renderGateTable } = await import('../agents/llm/prompts/giga-orchestrator.mjs');
   const t = renderGateTable(fixture('galaxy_edge_on', 'moderate', 'LRGB'));
   assert.match(t, /\| aesthetic \| aesthetic_critic \|[^\n]*\| ADVISORY \|/);
   assert.match(t, /outer_halo \([^)]*galaxy_edge_on/);
@@ -281,7 +281,7 @@ test('PACMAN SHO render equals its golden snapshot (written on first run; regene
   const g = path.join(ROOT, 'test/golden/prompt-pacman-sho.txt');
   const { prompt } = renderConfig('PACMAN_SHO_agentic.json');
   if (process.env.UPDATE_GOLDEN || !fs.existsSync(g)) fs.writeFileSync(g, prompt);
-  assert.equal(prompt, fs.readFileSync(g, 'utf-8'));
+  assert.equal(prompt, fs.readFileSync(g, 'utf-8').replace(/\r\n/g, '\n'));
 });
 
 // ---- WI-11: narrowband path ----
@@ -290,7 +290,7 @@ for (const f of ['NGC7023_HaLRGB', 'M97_LRGB', 'NGC891_LRGB']) {
     const g = path.join(ROOT, `test/golden/prompt-${f}.txt`);
     const { prompt } = renderConfig(`${f}_agentic.json`);
     if (process.env.UPDATE_GOLDEN || !fs.existsSync(g)) fs.writeFileSync(g, prompt);
-    assert.equal(prompt, fs.readFileSync(g, 'utf-8'));
+    assert.equal(prompt, fs.readFileSync(g, 'utf-8').replace(/\r\n/g, '\n'));
   });
 }
 
@@ -346,7 +346,7 @@ test('measurePaletteBalance hoo notes drop foraxx/sho_hue_shift advice (text rul
 });
 
 test('channel_balanced is skipped when maxChannelImbalance is null (narrowband brief)', async () => {
-  const { checkHardConstraints } = await import(path.join(ROOT, 'agents/scoring.mjs'));
+  const { checkHardConstraints } = await import('../agents/scoring.mjs');
   const stats = { median: 0.1, max: 0.9, perChannel: { R: { median: 0.30 }, G: { median: 0.05 }, B: { median: 0.20 } } };
   const nb = renderConfig('PACMAN_SHO_agentic.json').brief;
   assert.equal(nb.hardConstraints.maxChannelImbalance, null);
@@ -356,7 +356,7 @@ test('channel_balanced is skipped when maxChannelImbalance is null (narrowband b
 });
 
 test('memory: narrowband recall drops broadband-stamped universal entries and adds the starless header', async () => {
-  const mem = await import(path.join(ROOT, 'agents/memory/hierarchical-memory.mjs'));
+  const mem = await import('../agents/memory/hierarchical-memory.mjs');
   const bbBrief = { target: { name: 'X', classification: 'emission_nebula', fieldCharacteristics: {} }, dataDescription: { workflow: 'HaLRGB', starless: false } };
   const nbBrief = { target: { name: 'X', classification: 'emission_nebula', fieldCharacteristics: {} }, dataDescription: { workflow: 'SHO', narrowband: true, starless: true } };
   const e = mem.saveEntry('universal', null, { title: 'BBRULE-star blend unlock', content: 'blend stars to unlock compose' }, bbBrief);
@@ -394,7 +394,7 @@ test('lift_faint_halo refuses a no-lift class without touching PixInsight', asyn
 });
 
 test('centerCropBox: centred pixel box, clamped, rejects a crop larger than the image', async () => {
-  const { centerCropBox } = await import(path.join(ROOT, 'agents/llm/deterministic-prep.mjs'));
+  const { centerCropBox } = await import('../agents/llm/deterministic-prep.mjs');
   assert.deepEqual(centerCropBox(9508, 6291, { width: 4800, height: 3200 }).x0, 2354);
   assert.equal(centerCropBox(100, 100, { width: 40, height: 40, cx: 5, cy: 95 }).x0, 0);
   assert.equal(centerCropBox(100, 100, { width: 40, height: 40, cx: 5, cy: 95 }).y0, 60);

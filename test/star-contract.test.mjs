@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { profileFor } = await import(path.join(ROOT, 'agents/classifier.mjs'));
-const tools = await import(path.join(ROOT, 'agents/llm/tools.mjs'));
+const { profileFor } = await import('../agents/classifier.mjs');
+const tools = await import('../agents/llm/tools.mjs');
 const { handlers } = tools.buildToolSet('giga_orchestrator');
 
 // Mock bridge ctx: every PJSR call "succeeds" with stats-shaped output.

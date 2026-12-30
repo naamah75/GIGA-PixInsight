@@ -1,3 +1,4 @@
+import { stubCli } from './cli-stub.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
@@ -36,24 +37,21 @@ test('counter budget status thresholds', () => {
   assert.match(checkBudgetExhausted('core_specialist', 'run_curves', b.getBudgetStatus()), /restore_from_clone/);
 });
 
-async function runStub(script, timeoutMs) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stubclaude-'));
-  const bin = path.join(dir, 'claude');
-  fs.writeFileSync(bin, script, { mode: 0o755 });
-  process.env.PIX_CLAUDE_BIN = bin;
+async function runStub(t, script, timeoutMs) {
+  stubCli(t, script);
   const { MaxAgent } = await import('../agents/llm/engine-max.mjs?stub=' + Math.random());
   const a = new MaxAgent('stub', { systemPrompt: 'x', agentName: 'gradient_agent', maxTurns: 5, timeoutMs, brief: null });
   return a.run('hi');
 }
 
-test('engine-max: timeout -> timedOut:true, no crashError', async () => {
-  const r = await runStub('#!/bin/sh\n[ "$1" = "--help" ] && exit 0\nexec sleep 20\n', 2000);
+test('engine-max: timeout -> timedOut:true, no crashError', async (t) => {
+  const r = await runStub(t, 'setTimeout(() => {}, 20000)', 2000);
   assert.equal(r.timedOut, true);
   assert.equal(r.crashError, null);
 });
 
-test('engine-max: error_max_turns -> maxTurnsHit:true', async () => {
-  const r = await runStub('#!/bin/sh\n[ "$1" = "--help" ] && exit 0\necho \'{"subtype":"error_max_turns","result":"","num_turns":9}\'\n', 20000);
+test('engine-max: error_max_turns -> maxTurnsHit:true', async (t) => {
+  const r = await runStub(t, 'console.log(JSON.stringify({subtype:"error_max_turns",result:"",num_turns:9}))', 20000);
   assert.equal(r.maxTurnsHit, true);
   assert.equal(r.timedOut, false);
 });

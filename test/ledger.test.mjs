@@ -6,11 +6,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
-process.env.HOME = HOME;
+process.env.USERPROFILE = process.env.HOME = HOME;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const L = await import(path.join(ROOT, 'agents/ledger.mjs'));
-const tools = await import(path.join(ROOT, 'agents/llm/tools.mjs'));
-const { checkBranchCompleteness } = await import(path.join(ROOT, 'agents/llm/state-machine.mjs'));
+const L = await import('../agents/ledger.mjs');
+const tools = await import('../agents/llm/tools.mjs');
+const { checkBranchCompleteness } = await import('../agents/llm/state-machine.mjs');
 const LEDGER = path.join(HOME, '.pixinsight-mcp', 'ledger.json');
 const writeLedger = (o) => { fs.mkdirSync(path.dirname(LEDGER), { recursive: true }); fs.writeFileSync(LEDGER, JSON.stringify(o)); };
 
@@ -135,8 +135,8 @@ test('save_variant stage defaults from state machine and stores approach', async
 });
 
 test('galaxy_spiral prompt no longer injects Winning Parameters from Previous Runs', async () => {
-  const { buildGigaOrchestratorPrompt } = await import(path.join(ROOT, 'agents/llm/prompts/giga-orchestrator.mjs'));
-  const { profileFor } = await import(path.join(ROOT, 'agents/classifier.mjs'));
+  const { buildGigaOrchestratorPrompt } = await import('../agents/llm/prompts/giga-orchestrator.mjs');
+  const { profileFor } = await import('../agents/classifier.mjs');
   const brief = { target: { name: 'T', classification: 'galaxy_spiral', fieldCharacteristics: {} }, dataDescription: { workflow: 'LRGB', channels: {}, narrowband: false, starless: false },
     aestheticIntent: { style: 'enhanced_natural', colorSaturation: 'moderate', starProminence: 'balanced' }, processingProfile: profileFor('galaxy_spiral', false, 'LRGB'), runLabel: 'r' };
   const p = buildGigaOrchestratorPrompt(brief, { files: { L: 'l', R: 'r', G: 'g', B: 'b', targetName: 'T' } });

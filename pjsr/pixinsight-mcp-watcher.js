@@ -769,6 +769,15 @@ function dispatchCommand(command) {
 // Main Polling Loop
 // ============================================================================
 
+function gigaProcessStep(name, step) {
+   try {
+      if (typeof gigaTrace !== "undefined") gigaTrace.step(step);
+      writeTextFile(BRIDGE_DIR + "/activity.json", JSON.stringify({
+         tool: "run_script", process: name, step: step, at: Date.now(), status: "running"
+      }));
+   } catch (e) {}
+}
+
 function processNextCommand() {
    var files = listJsonFiles(COMMANDS_DIR + "/*.json");
    if (files.length === 0) {
@@ -812,10 +821,16 @@ function processNextCommand() {
                        startedAt: getTimestamp(),
                        codeHead: (command.parameters && typeof command.parameters.code === 'string') ? command.parameters.code.substring(0, 800) : null };
       writeTextFile(BRIDGE_DIR + "/executing.json", JSON.stringify(execInfo));
+      var processMatch = /\bnew\s+(BlurXTerminator|NoiseXTerminator|StarXTerminator|PixelMath|Convolution|HistogramTransformation|StarAlignment|GradientCorrection)\b/.exec(execInfo.codeHead || "");
+      if (/function processFor\(/.test(execInfo.codeHead || "")) processMatch = null;
+      var activity = { tool: command.tool, process: processMatch ? processMatch[1] : command.process,
+                       at: Date.now(), status: "running" };
+      writeTextFile(BRIDGE_DIR + "/activity.json", JSON.stringify(activity));
    } catch (eX) {}
 
    try {
       console.writeln("[MCP Watcher] Executing: " + command.tool + " (id: " + command.id + ")");
+      if (typeof gigaTrace !== "undefined") gigaTrace.begin(command);
       var handlerResult = dispatchCommand(command);
       resultObj = {
          id: command.id,
@@ -843,6 +858,7 @@ function processNextCommand() {
    }
 
    // Write result
+   if (typeof gigaTrace !== "undefined") gigaTrace.end(resultObj.status);
    var resultPath = RESULTS_DIR + "/" + command.id + ".json";
    try {
       writeTextFile(resultPath, JSON.stringify(resultObj));
@@ -852,6 +868,13 @@ function processNextCommand() {
       console.criticalln("[MCP Watcher] Failed to write result: " + e.message);
    }
 
+   try {
+      if (activity) {
+         activity.status = resultObj.status;
+         activity.ms = resultObj.duration_ms;
+         writeTextFile(BRIDGE_DIR + "/activity.json", JSON.stringify(activity));
+      }
+   } catch (eActivity) {}
    // Delete command file
    deleteFile(filePath);
 
@@ -1019,4 +1042,20 @@ function runWatcher() {
 // Entry Point
 // ============================================================================
 
-runWatcher();
+// The launcher can distinguish a busy instance from an idle or stopped one.
+// Only the owner removes its marker, also on a normal script abort.
+function runWithInstanceMarker() {
+   var marker = BRIDGE_DIR + "/watcher-instance.txt";
+   var owner = String(CoreApplication.instance);
+   ensureDirectory(BRIDGE_DIR);
+   try {
+      try { writeTextFile(marker, owner); } catch (e) {}
+      runWatcher();
+   } finally {
+      try {
+         if (File.exists(marker) && readTextFile(marker).trim() === owner)
+            File.remove(marker);
+      } catch (e) {}
+   }
+}
+runWithInstanceMarker();

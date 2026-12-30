@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<xri version="1.0">
+  <platform os="windows" arch="x64" version="1.9.6:1.9.6">
+    <package fileName="GIGAControlCenter-0.8.0.zip" sha1="63f00ae1dd181e610ed49f41be4aa292c24a3a5d" type="script" releaseDate="20261230">
+      <title>GIGA Control Center 0.8.0</title>
+      <description>Unsigned preview. OSC HOO and SHO processing in a separate PixInsight instance. Requires Node.js 24 and RC Astro plugins. Codex is optional for local processing.</description>
+    </package>
+  </platform>
+</xri>

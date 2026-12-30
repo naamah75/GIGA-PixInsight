@@ -1,3 +1,4 @@
+import { stubCli } from './cli-stub.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveAgentModels, parseModelFlags, fallbackFired } from '../agents/llm/agent-models.mjs';
@@ -21,15 +22,14 @@ test('fallbackFired', () => {
   assert.equal(fallbackFired('inherit', ['x']), false);
 });
 
-test('engine-max builds args', async () => {
+test('engine-max builds args', async (t) => {
   const mk = (o) => new MaxAgent('giga_orchestrator', { systemPrompt: 'x', agentName: 'giga_orchestrator', brief: {}, ...o });
   const a = mk({ maxTurns: 250, model: 'inherit', effort: 'high', fallbackModel: 'sonnet' });
-  // capture args by intercepting spawn via PATH shim
-  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shim-'));
-  fs.writeFileSync(path.join(dir, 'claude'), '#!/bin/sh\nfor a in "$@"; do echo "$a"; done > "$ARGS_OUT"\necho \'{"result":"x","modelUsage":{"claude-opus":{}},"num_turns":2}\'\n', { mode: 0o755 });
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const dir = stubCli(t, 'require("node:fs").writeFileSync(process.env.ARGS_OUT, process.argv.slice(1).join("\\n")); console.log(JSON.stringify({ result:"x", modelUsage:{"claude-opus":{}}, num_turns:2 }))');
   const out = path.join(dir, 'args.txt');
-  process.env.ARGS_OUT = out; const oldPath = process.env.PATH; process.env.PATH = dir + ':' + oldPath;
+  process.env.ARGS_OUT = out;
   try {
     const r = await a.run('hi');
     const args = fs.readFileSync(out, 'utf-8').split('\n');
@@ -42,5 +42,5 @@ test('engine-max builds args', async () => {
     await b.run('hi');
     const args2 = fs.readFileSync(out, 'utf-8').split('\n');
     assert.equal(args2[args2.indexOf('--model') + 1], 'sonnet');
-  } finally { process.env.PATH = oldPath; }
+  } finally { delete process.env.ARGS_OUT; }
 });

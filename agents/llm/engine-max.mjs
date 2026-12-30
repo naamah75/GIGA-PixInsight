@@ -123,7 +123,7 @@ export class MaxAgent {
 
     // Build claude CLI args
     // --strict-mcp-config: only use our MCP server
-    // --bypassPermissions: auto-approve all tool calls
+    // Deny requests outside the explicit agent allowlist.
     // No --bare: allows OAuth/Max subscription auth (--bare requires API key which has no credits)
     // Strip ANTHROPIC_API_KEY: forces OAuth flow instead of API billing
     const args = [
@@ -132,12 +132,12 @@ export class MaxAgent {
       '--mcp-config', mcpConfigPath,
       '--strict-mcp-config',
       '--allowedTools', allowedTools.join(','),
-      // CONTAINMENT (2026-10-29): under bypassPermissions, --allowedTools does NOT remove the
+      // CONTAINMENT (2026-10-29): --allowedTools does NOT remove the
       // CLI's built-in tools. The gradient agent used Bash/Edit/Write to modify pipeline
       // source, skill docs and the user's memory mid-run and ran its own PJSR probe that
       // crashed PixInsight. Processing agents get MCP tools + Read only.
       '--disallowedTools', ['Bash', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Agent', 'Task', 'WebFetch', 'WebSearch', 'TodoWrite', 'KillShell', 'BashOutput'].join(','),
-      '--permission-mode', 'bypassPermissions',
+      '--permission-mode', 'dontAsk',
     ];
 
     // System prompt: file when the CLI supports it (keeps argv small), else inline argv.

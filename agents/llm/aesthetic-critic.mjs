@@ -5,6 +5,7 @@
 // stripped). The image is passed as a FILE PATH (base64 is stripped under
 // `claude -p`); the judge views it via the Read tool. Verified 2026-06-23.
 // ============================================================================
+import { executeCodex } from './codex-cli.mjs';
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -75,7 +76,7 @@ export function buildCritiqueRubric(context = {}) {
   return lines.concat(ctxLines).join('\n');
 }
 
-async function renderCritiqueJpeg(ctx, viewId, jpegPath, maxDim) {
+export async function renderCritiqueJpeg(ctx, viewId, jpegPath, maxDim) {
   await ctx.pjsr(`
     var srcW = ImageWindow.windowById('${viewId}');
     if (srcW.isNull) throw new Error('View not found: ${viewId}');
@@ -158,6 +159,23 @@ export function getCritiqueUsage(baseDir) {
 export function runJudge(jpegPaths, rubricText, opts = {}) {
   const log = opts.log || (() => {});
   const paths = Array.isArray(jpegPaths) ? jpegPaths : [jpegPaths];
+  if (opts.provider === 'codex') {
+    opts.onJudge?.('running');
+    return executeCodex({ images: paths, model: opts.model, effort: opts.effort, maxTurns: opts.maxTurns ?? 3,
+      timeoutMs: 300000 }, rubricText + '\nJudge the attached overview and any subsequent 1:1 crop. Return only JSON.').then(result => {
+      if (result.usage) {
+        addUsage(_critiqueUsage, result.usage);
+        if (opts.baseDir) {
+          fs.mkdirSync(path.join(opts.baseDir, 'critiques'), { recursive: true });
+          fs.appendFileSync(path.join(opts.baseDir, 'critiques', 'usage.jsonl'), JSON.stringify({
+            ts: Date.now(), provider: 'codex', model: opts.model, usage: result.usage }) + '\n');
+        }
+      }
+      const verdict=result.timedOut?null:extractVerdict(result.transcript[0]?.content||'');
+      opts.onJudge?.(verdict?'success':'error',result.usage);
+      return verdict;
+    }).catch(e => { opts.onJudge?.('error'); log('Codex critic: ' + e.message); return null; });
+  }
   return new Promise((resolve) => {
     const promptText =
       'Judge the attached astrophotograph per your rubric.\n\n' +
@@ -170,7 +188,7 @@ export function runJudge(jpegPaths, rubricText, opts = {}) {
       '--append-system-prompt', rubricText,
       '--tools', 'Read',
       '--allowedTools', 'Read',
-      '--permission-mode', 'bypassPermissions',
+      '--permission-mode', 'dontAsk',
       '--strict-mcp-config',
       '--max-turns', String(opts.maxTurns ?? 3),
       '--model', opts.model || 'opus',
@@ -224,7 +242,9 @@ export async function critiqueAesthetic(ctx, viewId, opts = {}) {
   const baseDir = opts.baseDir;
   if (!baseDir) return { error: 'no baseDir (store) available for critique' };
   const maxDim = opts.maxDim || 1500;
-  const model = opts.model || 'opus';
+  const provider = opts.brief?.provider || 'claude';
+  const settings = opts.brief?.criticSettings;
+  const model = opts.model || (provider === 'codex' ? 'inherit' : 'opus');
   const label = (opts.label || 'critique').replace(/[^A-Za-z0-9_.-]/g, '_');
 
   const dir = path.join(baseDir, 'critiques');
@@ -247,6 +267,7 @@ export async function critiqueAesthetic(ctx, viewId, opts = {}) {
   const rubricText = buildCritiqueRubric(cctx);
   const h = crypto.createHash('sha256');
   for (const f of jpegs) h.update(fs.readFileSync(f));
+  if (provider === 'codex') h.update('codex:' + (settings?.effort || 'default'));
   h.update(rubricText).update(String(model));
   const hash = h.digest('hex').slice(0, 16);
   const cachePath = path.join(cacheDir, `${hash}-v${RUBRIC_VERSION}.json`);
@@ -260,13 +281,14 @@ export async function critiqueAesthetic(ctx, viewId, opts = {}) {
       const cached = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
       log(`cache hit ${hash} -> score ${cached.aesthetic_score}`);
       const res = { ...cached, cached: true, hash };
+      opts.onJudge?.('cached');
       record(res);
       return res;
     } catch { /* re-judge */ }
   }
 
   log(`spawning judge (${model}) over ${jpegs.map(f => path.basename(f)).join(' + ')} [${maxDim}px]`);
-  const verdict = await runJudge(jpegs, rubricText, { model, maxTurns: opts.maxTurns ?? 3, log, baseDir });
+  const verdict = await runJudge(jpegs, rubricText, { provider, model, effort: settings?.effort, maxTurns: opts.maxTurns ?? settings?.maxTurns ?? 3, log, baseDir, onJudge:opts.onJudge });
   if (!verdict) return { error: 'judge produced no parseable verdict' };
 
   const out = { aesthetic_score: verdict.aesthetic_score, flaws: verdict.flaws, model };

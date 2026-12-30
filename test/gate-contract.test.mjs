@@ -5,9 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const gc = await import(path.join(ROOT, 'agents/llm/gate-contract.mjs'));
-const { profileFor } = await import(path.join(ROOT, 'agents/classifier.mjs'));
-const tools = await import(path.join(ROOT, 'agents/llm/tools.mjs'));
+const gc = await import('../agents/llm/gate-contract.mjs');
+const { profileFor } = await import('../agents/classifier.mjs');
+const tools = await import('../agents/llm/tools.mjs');
 const profiles = JSON.parse(fs.readFileSync(path.join(ROOT, 'agents/processing-profiles.json'), 'utf-8'));
 
 function briefFor(cls, nb) {
@@ -54,7 +54,7 @@ test('every shipped profile: calibrated overrides only, buildGateTable resolves'
 
 test('evaluateFinishGates is exported; finish handler has no inlined gate literals', () => {
   assert.equal(typeof tools.evaluateFinishGates, 'function');
-  const src = fs.readFileSync(path.join(ROOT, 'agents/llm/tools.mjs'), 'utf-8');
+  const src = fs.readFileSync(path.join(ROOT, 'agents/llm/tools.mjs'), 'utf-8').replace(/\r\n/g, '\n');
   const start = src.indexOf('\n  finish: {\n');
   const end = src.indexOf('\n  // --- Star removal ---', start);
   assert.ok(start > 0 && end > start, 'finish handler not located');

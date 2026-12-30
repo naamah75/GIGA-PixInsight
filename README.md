@@ -1,4 +1,55 @@
+<p align="center"><img src="docs/images/GIGA.png" width="144" alt="GIGA"></p>
+
+# GIGA Control Center per PixInsight
+
+**Windows x64 · PixInsight 1.9.6 · anteprima 0.8.0 senza firma CPD**
+
+GIGA elabora copie di master OSC dual-band in un’istanza separata di PixInsight. Confronta HOO Natural, Dramatic e Deep oppure aggiungi un secondo master SII/OIII registrato per SHO Classic. Il monitor mostra le operazioni, le decisioni e i token registrati per chiamata.
+
+## Installazione da PixInsight
+
+In **Resources → Updates → Manage Repositories → Add** incolla l’indirizzo della cartella, con la barra finale.
+
+```text
+https://raw.githubusercontent.com/naamah75/GIGA-PixInsight/main/updates/
+```
+
+Usa **Resources → Updates → Check for Updates** e segui le indicazioni di PixInsight per installare e riavviare. Apri **Script → Utilities → GIGA Control Center**.
+
+**Stato della firma** — Questa versione di prova è senza firma. Se PixInsight richiede una firma certificata, attendi la release CPD. Non disattivare i controlli di sicurezza. Se hai già registrato una copia di sviluppo con Feature Scripts evita di tenere due copie attive.
+
+Per l’installazione manuale su una macchina che consente script locali, scarica lo [ZIP di rilascio](updates/GIGAControlCenter-0.8.0.zip), estrailo mantenendo le sottocartelle e seleziona **Script → Feature Scripts → Add** sulla cartella `src/scripts/GIGAControlCenter` estratta.
+
+## Requisiti e primo utilizzo
+
+- Windows 11 x64, PixInsight 1.9.6, Node.js 24 in `C:\Program Files\nodejs` e almeno 10 GB liberi per l’elaborazione. Il worker cerca PixInsight nella posizione standard di Program Files.
+- BlurXTerminator, StarXTerminator e NoiseXTerminator installati e con licenza per il flusso di elaborazione. I plugin non sono inclusi.
+- Per le modalità con AI serve la CLI Codex autenticata con ChatGPT. Il pacchetto non contiene account o chiavi. Per la modalità locale non serve Codex. L’installazione dello ZIP non richiede Git, npm o Claude.
+- Apri il master lineare RGB Hα/OIII, controlla il Target Intake e avvia il preflight. Usa un secondo master solo dopo aver verificato la registrazione. Scegli la modalità e premi **Elabora**.
+
+| Modalità | Come lavora |
+|---|---|
+| Locale | Controlli numerici e processi locali |
+| Assistita | Aggiunge una critica visiva Codex |
+| Autonoma | Codex valuta le anteprime, sceglie interventi consentiti su copie e confronta le prove con l’ultima versione accettata |
+
+Le modalità con Codex inviano anteprime e dati di valutazione al servizio AI. I file di lavoro locali sono in `%USERPROFILE%\.pixinsight-mcp`. Il consumo mostrato arriva a fine chiamata. Le stime API non rappresentano fatture.
+
+[Autonomia e limiti](docs/autonomous-osc.md) · [Monitor](docs/monitor-osc.md) · [Preferenze](docs/hoo-preferences.md) · [Creazione pacchetti e firma CPD](docs/pixinsight-release.md)
+
+## Crediti
+
+Progetto indipendente basato su [aescaffre/pixinsight-mcp](https://github.com/aescaffre/pixinsight-mcp) e [mxcoppell/pixinsight-connector-skills](https://github.com/mxcoppell/pixinsight-connector-skills). Vedi [licenza](LICENSE) e [avvisi di terze parti](agents/osc/vendor). Le sezioni seguenti documentano anche il server MCP upstream e le opzioni per sviluppatori.
+
+---
+
 # PixInsight MCP -- Autonomous Deep Sky Astrophotography Processing
+
+For Codex with ChatGPT sign-in, see the [GIGA Codex setup and recovery guide](docs/codex-engine.md). Use --provider codex to opt in.
+
+For OSC dual-band masters see [HOO / SHO, variant comparison and PixInsight Process Icons](docs/osc.md).
+
+On Windows, [GIGA Control Center](docs/control-center.md) sends snapshots from PixInsight to a separate instance with a private watcher. See [Process Explorer, preflight and Target Intake](docs/process-explorer.md) and [adaptive OSC strategy](docs/adaptive-osc.md). See [HOO preferences](docs/hoo-preferences.md) for local feedback.
 
 An autonomous deep sky astrophotography processing pipeline that uses Claude (via Claude Code / Max subscription) to drive PixInsight through file-based IPC. The LLM acts as a processing director -- making creative decisions about stretching, detail enhancement, color saturation, and star management -- while code-enforced quality gates prevent common processing failures like ringing artifacts, core burning, and star destruction. Since v0.5.0 every gate measurement runs natively in **Rust** (`native/pixmetrics`, macOS and Windows): a full gate battery takes seconds instead of minutes, and results are identical to the PixInsight implementations.
 

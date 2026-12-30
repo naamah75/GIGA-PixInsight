@@ -1,0 +1,11 @@
+{
+  "name": "NGC2175 Monkey Head Nebula HOO",
+  "provider": "codex",
+  "osc": {
+    "instance": 2,
+    "mode": "assisted",
+    "haO": "D:/Astro/NGC2175/HaO.xisf",
+    "outputDir": "D:/Astro/NGC2175/GIGA",
+    "variants": ["Natural", "Dramatic", "Deep"]
+  }
+}
