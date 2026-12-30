@@ -2,7 +2,7 @@
 
 ## Registrare una scelta
 
-1. Apri **Script → Utilities → GIGA Control Center → Preferenze HOO**. Puoi farlo anche senza un master aperto.
+1. Apri **Script → NAAMAH Systems → GIGA Control Center → Preferenze HOO**. Puoi farlo anche senza un master aperto.
 2. Scegli un lavoro dalla cronologia. **Confronta** apre il confronto salvato. Controlla oggetto, data UTC e attrezzatura. Se cambi lavoro prima di salvare perdi le modifiche alla scheda.
 3. Scegli Natural, Dramatic o Deep tra le varianti con controlli obbligatori superati. Il numero accanto al nome indica il rumore misurato sul fondo. Può esserci un voto valido anche se una delle altre varianti ha fallito. Le copie di recupero NXT e le elaborazioni SHO sono escluse.
 4. Scegli Riduci, Mantieni o Aumenta per OIII, saturazione, luminosità e contrasto locale. Le variazioni partono sempre dalla ricetta standard. Mantieni equivale alla ricetta standard, anche se il lavoro votato era personalizzato.

@@ -2,7 +2,7 @@
 
 # GIGA Control Center per PixInsight
 
-**Windows x64 · PixInsight 1.9.6 · anteprima 0.8.0 senza firma CPD**
+**Windows x64 · PixInsight 1.9.6 · anteprima 0.8.1 senza firma CPD**
 
 GIGA elabora copie di master OSC dual-band in un’istanza separata di PixInsight. Confronta HOO Natural, Dramatic e Deep oppure aggiungi un secondo master SII/OIII registrato per SHO Classic. Il monitor mostra le operazioni, le decisioni e i token registrati per chiamata.
 
@@ -14,11 +14,11 @@ In **Resources → Updates → Manage Repositories → Add** incolla l’indiriz
 https://raw.githubusercontent.com/naamah75/GIGA-PixInsight/main/updates/
 ```
 
-Usa **Resources → Updates → Check for Updates** e segui le indicazioni di PixInsight per installare e riavviare. Apri **Script → Utilities → GIGA Control Center**.
+Usa **Resources → Updates → Check for Updates** e segui le indicazioni di PixInsight per installare e riavviare. Apri **Script → NAAMAH Systems → GIGA Control Center**.
 
 **Stato della firma** — Questa versione di prova è senza firma. Se PixInsight richiede una firma certificata, attendi la release CPD. Non disattivare i controlli di sicurezza. Se hai già registrato una copia di sviluppo con Feature Scripts evita di tenere due copie attive.
 
-Per l’installazione manuale su una macchina che consente script locali, scarica lo [ZIP di rilascio](updates/GIGAControlCenter-0.8.0.zip), estrailo mantenendo le sottocartelle e seleziona **Script → Feature Scripts → Add** sulla cartella `src/scripts/GIGAControlCenter` estratta.
+Per l’installazione manuale su una macchina che consente script locali, scarica lo [ZIP di rilascio](updates/GIGAControlCenter-0.8.1.zip), estrailo mantenendo le sottocartelle e seleziona **Script → Feature Scripts → Add** sulla cartella `src/scripts/GIGAControlCenter` estratta.
 
 ## Requisiti e primo utilizzo
 

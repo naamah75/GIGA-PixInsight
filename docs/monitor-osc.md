@@ -1,6 +1,6 @@
 # GIGA Monitor per i lavori OSC
 
-Apri Script → Utilities → GIGA Control Center. Lascia attiva la casella «Apri il monitor separato durante il lavoro» oppure premi Monitor per rivedere il lavoro. GIGA Monitor.exe aperto direttamente seleziona il lavoro attivo o, in sua assenza, l’ultimo. La finestra resta associata a quel lavoro. Puoi chiuderla senza fermare il worker.
+Apri Script → NAAMAH Systems → GIGA Control Center. Lascia attiva la casella «Apri il monitor separato durante il lavoro» oppure premi Monitor per rivedere il lavoro. GIGA Monitor.exe aperto direttamente seleziona il lavoro attivo o, in sua assenza, l’ultimo. La finestra resta associata a quel lavoro. Puoi chiuderla senza fermare il worker.
 
 In Cronologia le righe PJSR identificano gli script inviati e il punto di origine nel codice quando disponibile. Le righe dei processi riportano le chiamate executeOn ed executeGlobal osservate in quegli script. La durata dello script include i suoi processi. Seleziona una riga per vedere i parametri disponibili o l’identificativo della Process Icon. I nomi di fase e le decisioni sono contesto, non prova dell’esecuzione di un processo. Le operazioni interne di un plugin non sono osservabili.
 

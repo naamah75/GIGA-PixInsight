@@ -49,5 +49,5 @@ test('panel snapshots copies and starts a detached worker without running a watc
   new vm.Script(panel.replace(/^#.*$/gm,''));
   assert.match(panel,/ExternalProcess\.startDetached\(node,\[worker,id\]\)/);
   assert.doesNotMatch(panel,/runWatcher\(|view\.window\.saveAs|view\.window\.forceClose/);
-  assert.match(panel,/#feature-id GIGAControlCenter : Utilities > GIGA Control Center/);
+  assert.match(panel,/#feature-id GIGAControlCenter : NAAMAH Systems > GIGA Control Center/);
 });

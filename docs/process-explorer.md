@@ -2,7 +2,7 @@
 
 ## Utilizzo in Windows
 
-Apri un master RGB lineare in PixInsight e scegli **Script → Utilities → GIGA Control Center**. Il pannello è modale. Per continuare a lavorare durante la diagnosi attendi la partenza del monitor separato. Per la sola consultazione dei processi puoi anche partire senza immagini.
+Apri un master RGB lineare in PixInsight e scegli **Script → NAAMAH Systems → GIGA Control Center**. Il pannello è modale. Per continuare a lavorare durante la diagnosi attendi la partenza del monitor separato. Per la sola consultazione dei processi puoi anche partire senza immagini.
 
 1. Seleziona il master Hα/OIII e, se presente, il master SII/OIII. Verifica tu i ruoli e la registrazione. Il pannello considera le viste RGB aperte, senza scansionare le cartelle.
 2. In **Target Intake** controlla oggetto, camera, filtro, telescopio, centro in gradi e scala. Ogni master ha una scheda. Conferma tutte le schede per applicare le correzioni. Le stelle indicano i suggerimenti dal database locale filters.xspd. Per aggiornare i suggerimenti dopo una modifica riapri Target Intake. Se una curva manca, lasciala non assegnata.

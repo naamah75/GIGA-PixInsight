@@ -3,7 +3,7 @@
 ## Uso quotidiano
 
 1. Apri nella finestra principale un master OSC RGB lineare già integrato e debayerizzato. Se hai anche un master SII/OIII registrato, aprilo nella stessa finestra. Le maschere mono non compaiono nell’elenco.
-2. Scegli **Script → Utilities → GIGA Control Center**. Non serve avviare il launcher Windows né il watcher generale. Il pannello è una finestra di dialogo PJSR. Per lavorare sulle immagini mentre elabori, chiudi il pannello.
+2. Scegli **Script → NAAMAH Systems → GIGA Control Center**. Non serve avviare il launcher Windows né il watcher generale. Il pannello è una finestra di dialogo PJSR. Per lavorare sulle immagini mentre elabori, chiudi il pannello.
 3. Scegli il master Ha/OIII. Verifica oggetto, filtro e telescopio. I campi possono provenire da keyword errate o mancanti. **Analizza** mostra dimensioni e mediane RGB senza modificare la vista. Le correzioni rimangono nel file request.json del lavoro, il nome dell’oggetto serve anche alla classificazione.
 4. Seleziona Natural, Dramatic e/o Deep. Per aggiungere SHO Classic scegli una seconda acquisizione SII/OIII con SII nel rosso e conferma la registrazione. Il programma verifica dimensioni e duplicati, non misura l’allineamento celeste. I proxy sono H = R, O = 0,65 G + 0,35 B sul primo master e S = R sul secondo. Il solo L-eNhance non basta per la SHO.
 5. **Locale** esegue preparazione, composizione e controlli numerici. **Assistita** aggiunge un giudizio visivo Codex sulle anteprime, tramite l’account ChatGPT configurato. La critica è consultiva. Le varianti non sono approvate automaticamente.

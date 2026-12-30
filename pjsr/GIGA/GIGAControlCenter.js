@@ -1,5 +1,5 @@
 #engine v8
-#feature-id GIGAControlCenter : Utilities > GIGA Control Center
+#feature-id GIGAControlCenter : NAAMAH Systems > GIGA Control Center
 #feature-icon GIGA.png
 #feature-info GIGA · OSC dual-band processing in a dedicated PixInsight instance.
 #include <pjsr/StdButton.jsh>

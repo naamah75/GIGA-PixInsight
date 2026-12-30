@@ -2,7 +2,7 @@
 
 ## Uso in PixInsight
 
-1. Apri **Script → Utilities → GIGA Control Center**. Se il pannello era aperto durante l’aggiornamento riaprilo.
+1. Apri **Script → NAAMAH Systems → GIGA Control Center**. Se il pannello era aperto durante l’aggiornamento riaprilo.
 2. Scegli il master lineare RGB Hα/OIII e, per SHO, il secondo master SII/OIII già registrato. Controlla il Target Intake e le varianti.
 3. Seleziona **Autonoma · GIGA Autonomous Processing**. Il preflight adattivo è obbligatorio. Scegli da una a tre prove per variante e una soglia di token per l’intero lavoro. Lascia attivo il monitor separato.
 4. Per il controllo manuale attiva **Approva ogni prova**. Dopo l’avvio riapri il pannello PI nella tua istanza e premi **Valuta prova** quando compare una proposta. Il pulsante riguarda la preparazione proposta e ogni nuovo intervento estetico. Il rifiuto della preparazione mantiene i valori standard. Il rifiuto di un intervento interrompe le prove per quella variante. La proposta scade dopo dieci minuti.

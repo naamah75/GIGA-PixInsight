@@ -29,7 +29,7 @@ if args.signed:
 for name in required:
     if not (folder / name).is_file():
         cli.error('Missing staged file ' + name)
-if b'GIGAControlCenter : Utilities' not in (folder / required[0]).read_bytes():
+if b'#feature-id GIGAControlCenter : NAAMAH Systems > GIGA Control Center' not in (folder / required[0]).read_bytes():
     cli.error('Missing script identifier')
 updates.mkdir(exist_ok=True)
 package = updates / f'GIGAControlCenter-{args.version}.zip'
@@ -58,7 +58,7 @@ platform=ET.SubElement(xri,'platform',os='windows',arch='x64',version='1.9.6:1.9
 item=ET.SubElement(platform,'package',fileName=package.name,sha1=sha1(raw).hexdigest(),
                    type='script',releaseDate=args.date)
 ET.SubElement(item,'title').text='GIGA Control Center '+args.version
-ET.SubElement(item,'description').text=('' if args.signed else 'Unsigned preview. ') + 'OSC HOO and SHO processing in a separate PixInsight instance. Requires Node.js 24 and RC Astro plugins. Codex is optional for local processing.'
+ET.SubElement(item,'description').text=('' if args.signed else 'Unsigned preview. ') + 'Script > NAAMAH Systems > GIGA Control Center. OSC HOO and SHO processing. Requires Node.js 24 and RC Astro plugins.'
 ET.indent(xri,space='  ')
 ET.ElementTree(xri).write(updates/'updates.xri',encoding='utf-8',xml_declaration=True)
 print(package.name,len(members),'files',sha256(raw).hexdigest())

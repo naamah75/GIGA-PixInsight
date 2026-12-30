@@ -1,6 +1,6 @@
 # Distribuzione GIGA per PixInsight
 
-L’anteprima 0.8.0 è destinata a Windows x64 e PixInsight 1.9.6. Il catalogo è nella cartella updates del ramo main. Il file GIGAControlCenter.js ha l’identificativo stabile GIGAControlCenter per CodeSign.
+L’anteprima 0.8.1 è destinata a Windows x64 e PixInsight 1.9.6. Il catalogo è nella cartella updates del ramo main. Il file GIGAControlCenter.js ha l’identificativo stabile GIGAControlCenter per CodeSign.
 
 ## Generare la cartella di distribuzione
 
@@ -18,13 +18,13 @@ La cartella di lavoro è `dist/GIGA/src/scripts/GIGAControlCenter`. Contiene il 
 Per una nuova anteprima senza firma esegui il comando seguente con una versione ancora libera.
 
 ```powershell
-python scripts/windows/build-update.py --version 0.8.1
+python scripts/windows/build-update.py --version 0.8.2
 ```
 
 ## Successiva release firmata
 
 1. Prepara una nuova versione. Con PixInsight CodeSign firma il file **dist/GIGA/src/scripts/GIGAControlCenter/GIGAControlCenter.js** e verifica che sia comparso GIGAControlCenter.xsgn nella stessa cartella.
-2. Usa `python scripts/windows/build-update.py --version 0.8.1 --signed` al posto del comando per l’anteprima. Questa opzione include il file di firma già esistente. Non genera una firma.
+2. Usa `python scripts/windows/build-update.py --version 0.8.2 --signed` al posto del comando per l’anteprima. Questa opzione include il file di firma già esistente. Non genera una firma.
 3. In CodeSign seleziona **Add Files → Repository information files** e firma **updates/updates.xri** dopo aver generato lo ZIP. Verifica entrambe le firme in PixInsight. Il monitor Windows è un eseguibile separato. La firma CPD dello script non è una firma Authenticode dell’eseguibile.
 4. Verifica che il catalogo richiami il nuovo ZIP e che il digest coincida. Pubblica prima il pacchetto o pubblicalo insieme al catalogo. Confronta i byte remoti dopo la propagazione della cache di GitHub Raw.
 5. Conserva chiavi e password fuori dal repository. Evita modifiche al catalogo dopo la firma. Se cambia il contenuto ripeti la sequenza di preparazione, firma e verifica.

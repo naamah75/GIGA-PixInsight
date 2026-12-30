@@ -2,7 +2,7 @@
 
 ## Uso
 
-In PixInsight apri **Script → Utilities → GIGA Control Center**. Seleziona un master RGB lineare Hα/OIII e, solo per SHO, anche un secondo SII/OIII registrato. Controlla **Target Intake** e in particolare la scala in secondi d'arco per pixel. Premi **Elabora** con **Strategia adattiva** selezionata. Togli la spunta per ripetere la ricetta classica.
+In PixInsight apri **Script → NAAMAH Systems → GIGA Control Center**. Seleziona un master RGB lineare Hα/OIII e, solo per SHO, anche un secondo SII/OIII registrato. Controlla **Target Intake** e in particolare la scala in secondi d'arco per pixel. Premi **Elabora** con **Strategia adattiva** selezionata. Togli la spunta per ripetere la ricetta classica.
 
 Il pannello effettua una ricerca locale Gaia nell'istanza principale e prepara le copie. Nell'istanza separata GIGA ripete l'inventario Process Explorer e il preflight completo. Se PixInsight mostra l'avviso sulla cartella temporanea, leggilo e confermalo per proseguire. Il monitor Windows mostra il processo in corso, le misure e le motivazioni. **Confronta → Strategia adattiva** riporta le scelte accanto alle varianti.
 
